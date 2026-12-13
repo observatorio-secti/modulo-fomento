@@ -106,7 +106,7 @@ function FocusOnSelection({ focus }) {
   const map = useMap();
   useEffect(() => {
     if (!focus?.bounds?.isValid()) return;
-    map.flyToBounds(focus.bounds, { padding: [24, 24], maxZoom: focus.maxZoom, duration: 0.8 });
+    map.flyToBounds(focus.bounds, { padding: [40, 40], maxZoom: focus.maxZoom, duration: 0.8 });
   }, [focus, map]);
   return null;
 }
@@ -124,8 +124,6 @@ export default function MapaCidades({
   const [selection, setSelection] = useState(null);
   const [focus, setFocus] = useState(null);
   const detailed = zoom >= MUNICIPAL_ZOOM;
-
-  useEffect(() => setSelection(null), [detailed]);
 
   useEffect(() => {
     const controller = new AbortController();
