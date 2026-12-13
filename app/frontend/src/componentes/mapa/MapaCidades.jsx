@@ -1,6 +1,6 @@
 import { MapPin } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { GeoJSON, MapContainer, useMap, useMapEvents } from "react-leaflet";
+import { GeoJSON, MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { formatNumber, normalizeText } from "../../utils/format.js";
 import { publicAssetUrl } from "../../utils/publicAssetUrl.js";
@@ -28,6 +28,13 @@ const normalize = (value) => {
   return nameAliases.get(normalized) || normalized;
 };
 const colorForTerritory = (id) => territoryColors[String(id)] || "#bfc8cc";
+// Alfinete do clique: divIcon evita o ícone padrão do Leaflet, que quebra com bundlers.
+const pinIcon = L.divIcon({
+  className: "map-pin-icon",
+  html: '<span class="map-pin"></span>',
+  iconSize: [24, 34],
+  iconAnchor: [12, 32],
+});
 
 /** Dá nome acessível ao container do Leaflet (o mapa não é operável só com o mouse). */
 function MapAccessible({ label, describedBy }) {
@@ -95,6 +102,15 @@ function ZoomLevel({ onChange }) {
   return null;
 }
 
+function FocusOnSelection({ focus }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!focus?.bounds?.isValid()) return;
+    map.flyToBounds(focus.bounds, { padding: [24, 24], maxZoom: focus.maxZoom, duration: 0.8 });
+  }, [focus, map]);
+  return null;
+}
+
 export default function MapaCidades({
   cidades = [],
   bolsasPorCidade = [],
@@ -106,6 +122,7 @@ export default function MapaCidades({
   const [mapError, setMapError] = useState("");
   const [zoom, setZoom] = useState(7);
   const [selection, setSelection] = useState(null);
+  const [focus, setFocus] = useState(null);
   const detailed = zoom >= MUNICIPAL_ZOOM;
 
   useEffect(() => setSelection(null), [detailed]);
@@ -205,9 +222,14 @@ export default function MapaCidades({
       : properties.territorio_identidade;
     layer.bindTooltip(tip, { sticky: true });
     layer.on({
-      click: () => setSelection(detailed
-        ? { type: "city", key: normalize(properties.name) }
-        : { type: "territory", id: String(properties.territorio_id) }),
+      click: (event) => {
+        const pin = [event.latlng.lat, event.latlng.lng];
+        setSelection(detailed
+          ? { type: "city", key: normalize(properties.name), pin }
+          : { type: "territory", id: String(properties.territorio_id), pin });
+        const bounds = layer.getBounds();
+        if (bounds.isValid()) setFocus({ bounds, maxZoom: detailed ? 10 : 7, token: Date.now() });
+      },
       mouseover: () => { if (detailed) layer.setStyle({ weight: 1.8, color: "#044b8d" }); },
       mouseout: () => { if (detailed) layer.setStyle(featureStyle(feature)); },
     });
@@ -245,6 +267,8 @@ export default function MapaCidades({
           <MapAccessible label={detailed ? "Mapa dos municípios da Bahia. Use as setas do teclado para mover a visão." : `Mapa dos ${territories.length} territórios de identidade da Bahia. Use as setas do teclado para mover a visão.`} describedBy="mapa-resumo" />
           <FitBahia geoJson={geoJson} />
           <ZoomLevel onChange={setZoom} />
+          <FocusOnSelection focus={focus} />
+          {selection?.pin && <Marker position={selection.pin} icon={pinIcon} interactive={false} />}
           <GeoJSON
             key={`${detailed}-${cidades.length}`}
             data={geoJson}
