@@ -1,6 +1,7 @@
 import { MapPin, Users, ExternalLink } from "lucide-react";
 import ResearcherAvatar from "./ResearcherAvatar.jsx";
 import PersonScholarships from "./PersonScholarships.jsx";
+import { simccProfileUrl } from "../../services/simcc";
 
 /** Card de pessoa com a imagem já informada pela API e suas bolsas vinculadas. */
 export default function PersonCard({ person, bolsas = [], onClick }) {
@@ -18,7 +19,14 @@ export default function PersonCard({ person, bolsas = [], onClick }) {
         <div className="person-main">
           <h3 className="person-name">{person.nome || "Nome não informado"}</h3>
           <p className="person-lattes">
-            {person.lattes && <a href={person.lattes} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}><ExternalLink size={12} aria-hidden="true" /> Lattes</a>}
+            {person.lattes && (
+              <>
+                <a href={person.lattes} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}><ExternalLink size={12} aria-hidden="true" /> Lattes</a>
+                {simccProfileUrl(person.lattes) && (
+                  <a href={simccProfileUrl(person.lattes)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} style={{ marginLeft: "8px" }}><ExternalLink size={12} aria-hidden="true" /> SIMCC</a>
+                )}
+              </>
+            )}
           </p>
         </div>
       </div>
