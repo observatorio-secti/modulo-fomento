@@ -21,3 +21,12 @@ export function simccProfileUrl(researcherId: string | null | undefined): string
   const baseWeb = SIMCC_API_BASE.replace(/\/api$/, "");
   return `${baseWeb}/pesquisadores/${encodeURIComponent(id)}`;
 }
+
+/**
+ * Endereço do currículo Lattes.
+ */
+export function lattesProfileUrl(lattesId: string | null | undefined): string | null {
+  const id = lattesId?.trim();
+  if (!id) return null;
+  return `https://busca-cv-lattes.cnpq.br/curriculo/${encodeURIComponent(id)}`;
+}
