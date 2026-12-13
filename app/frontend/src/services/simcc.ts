@@ -12,11 +12,11 @@ export function researcherImageUrl(lattesId: string | null | undefined): string 
 }
 
 /**
- * Endereço do perfil do pesquisador no SIMCC, buscada pelo identificador Lattes.
- * Sem `VITE_SIMCC_API_URL` ou sem Lattes, devolve `null`.
+ * Endereço da página de perfil do pesquisador no SIMCC, buscada pelo ID do pesquisador.
+ * Sem `VITE_SIMCC_API_URL` ou sem id, devolve `null`.
  */
-export function simccProfileUrl(lattesId: string | null | undefined): string | null {
-  const id = lattesId?.trim();
+export function simccProfileUrl(researcherId: string | null | undefined): string | null {
+  const id = researcherId?.trim();
   if (!SIMCC_API_BASE || !id) return null;
-  return `${SIMCC_API_BASE}/v2/researcher/${encodeURIComponent(id)}`;
+  return `${SIMCC_API_BASE}/pesquisadores/${encodeURIComponent(id)}`;
 }
