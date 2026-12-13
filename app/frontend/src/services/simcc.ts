@@ -18,5 +18,6 @@ export function researcherImageUrl(lattesId: string | null | undefined): string 
 export function simccProfileUrl(researcherId: string | null | undefined): string | null {
   const id = researcherId?.trim();
   if (!SIMCC_API_BASE || !id) return null;
-  return `${SIMCC_API_BASE}/pesquisadores/${encodeURIComponent(id)}`;
+  const baseWeb = SIMCC_API_BASE.replace(/\/api$/, "");
+  return `${baseWeb}/pesquisadores/${encodeURIComponent(id)}`;
 }
