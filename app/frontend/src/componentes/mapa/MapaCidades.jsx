@@ -266,7 +266,7 @@ export default function MapaCidades({
           <FitBahia geoJson={geoJson} />
           <ZoomLevel onChange={setZoom} />
           <FocusOnSelection focus={focus} />
-          {selection?.pin && <Marker position={selection.pin} icon={pinIcon} interactive={false} />}
+          {selection?.pin && <Marker position={selection.pin} icon={pinIcon} interactive={false} keyboard={false} />}
           <GeoJSON
             key={`${detailed}-${cidades.length}`}
             data={geoJson}
