@@ -113,8 +113,9 @@ function FocusOnSelection({ focus }) {
   return null;
 }
 
-/** Bolsistas cadastrados na região selecionada no mapa. */
-function RegionResearchers({ data, tipo }) {
+/** Bolsistas cadastrados na região selecionada no mapa, com paginação. */
+function RegionResearchers({ data, tipo, onPrevious, onNext }) {
+  const hasPages = data.state === "ready" && data.pages > 1;
   return (
     <div className="territory-researchers" aria-label={`Bolsistas do ${tipo} selecionado`}>
       <strong>Bolsistas do {tipo}</strong>
@@ -130,7 +131,14 @@ function RegionResearchers({ data, tipo }) {
               </li>
             ))}
           </ul>
-          {data.total > data.items.length && <p>Mostrando {data.items.length} de {formatNumber(data.total)} bolsistas.</p>}
+          <p>Mostrando {data.items.length} de {formatNumber(data.total)} bolsistas.</p>
+          {hasPages && (
+            <div className="territory-pagination">
+              <button type="button" onClick={onPrevious} disabled={data.page <= 1}>Anterior</button>
+              <span>Página {data.page} de {data.pages}</span>
+              <button type="button" onClick={onNext} disabled={data.page >= data.pages}>Próxima</button>
+            </div>
+          )}
         </>
       ) : <p>Nenhum bolsista cadastrado neste {tipo}.</p>)}
     </div>
@@ -227,25 +235,28 @@ export default function MapaCidades({
     return null;
   }, [selection, territoryById, cityIndex]);
   const regionKey = region ? `${region.territory || ""}|${region.city || ""}` : "";
-  const [regionResearchers, setRegionResearchers] = useState({ state: "idle", items: [], total: 0, error: "" });
+  // Página atual fica presa à região consultada: trocar de região volta para a página 1.
+  const [regionPage, setRegionPage] = useState({ key: "", page: 1 });
+  const currentRegionPage = regionPage.key === regionKey ? regionPage.page : 1;
+  const [regionResearchers, setRegionResearchers] = useState({ state: "idle", items: [], total: 0, pages: 0, page: 1, error: "" });
 
   useEffect(() => {
     if (!regionKey) {
-      setRegionResearchers({ state: "idle", items: [], total: 0, error: "" });
+      setRegionResearchers({ state: "idle", items: [], total: 0, pages: 0, page: 1, error: "" });
       return;
     }
     const [territory = "", city = ""] = regionKey.split("|");
     const controller = new AbortController();
-    setRegionResearchers({ state: "loading", items: [], total: 0, error: "" });
-    getResearchersByRegion({ territory, city }, 1, 20, controller.signal)
-      .then((data) => setRegionResearchers({ state: "ready", items: data.items, total: data.total, error: "" }))
+    setRegionResearchers({ state: "loading", items: [], total: 0, pages: 0, page: currentRegionPage, error: "" });
+    getResearchersByRegion({ territory, city }, currentRegionPage, 20, controller.signal)
+      .then((data) => setRegionResearchers({ state: "ready", items: data.items, total: data.total, pages: data.pages, page: data.page, error: "" }))
       .catch((cause) => {
         if (cause.name !== "AbortError") {
-          setRegionResearchers({ state: "error", items: [], total: 0, error: getErrorMessage(cause) });
+          setRegionResearchers({ state: "error", items: [], total: 0, pages: 0, page: currentRegionPage, error: getErrorMessage(cause) });
         }
       });
     return () => controller.abort();
-  }, [regionKey]);
+  }, [regionKey, currentRegionPage]);
 
   // Resumo textual: a mesma informação do mapa, legível por qualquer meio.
   const mapSummary = useMemo(() => {
@@ -355,7 +366,12 @@ export default function MapaCidades({
                   </div>
                 ))}
               </div>
-              <RegionResearchers data={regionResearchers} tipo="território" />
+              <RegionResearchers
+                data={regionResearchers}
+                tipo="território"
+                onPrevious={() => setRegionPage({ key: regionKey, page: currentRegionPage - 1 })}
+                onNext={() => setRegionPage({ key: regionKey, page: currentRegionPage + 1 })}
+              />
               <button type="button" onClick={() => setSelection(null)}>Limpar seleção</button>
             </div>
           ) : selectedCity ? (
@@ -367,7 +383,12 @@ export default function MapaCidades({
                 <div><dt>População estimada</dt><dd>{formatNumber(selectedCity.populacao_estimada)} habitantes</dd></div>
                 <div><dt>Registros de bolsistas no recorte atual</dt><dd>{formatNumber(selectedCityScholarships)}</dd></div>
               </dl>
-              <RegionResearchers data={regionResearchers} tipo="município" />
+              <RegionResearchers
+                data={regionResearchers}
+                tipo="município"
+                onPrevious={() => setRegionPage({ key: regionKey, page: currentRegionPage - 1 })}
+                onNext={() => setRegionPage({ key: regionKey, page: currentRegionPage + 1 })}
+              />
               <button type="button" onClick={() => setSelection(null)}>Limpar seleção</button>
             </div>
           ) : (
