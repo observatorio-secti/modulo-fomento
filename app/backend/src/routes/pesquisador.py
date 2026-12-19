@@ -21,10 +21,19 @@ router = APIRouter(prefix="/pesquisadores", tags=["Pesquisadores"])
 def listar(
     paginacao: PaginacaoQuery,
     termo: str | None = Query(None, max_length=150, description="Nome, Lattes ou cidade"),
+    cidade: list[str] | None = Query(None, description="Um ou mais municípios"),
+    territorio_identidade: list[str] | None = Query(
+        None, description="Um ou mais territórios de identidade"
+    ),
     db: Session = Depends(get_db),
 ):
     items, total = listar_pesquisador(
-        db, page=paginacao.page, size=paginacao.size, termo=termo
+        db,
+        page=paginacao.page,
+        size=paginacao.size,
+        termo=termo,
+        cidade=cidade,
+        territorio_identidade=territorio_identidade,
     )
     pages = (total + paginacao.size - 1) // paginacao.size
     return PaginatedResponse(

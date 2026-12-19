@@ -4,6 +4,8 @@ import { GeoJSON, MapContainer, Marker, useMap, useMapEvents } from "react-leafl
 import L from "leaflet";
 import { formatNumber, normalizeText } from "../../utils/format.js";
 import { publicAssetUrl } from "../../utils/publicAssetUrl.js";
+import { getErrorMessage } from "../../services/http";
+import { getResearchersByRegion } from "../../services/pesquisadores";
 import "leaflet/dist/leaflet.css";
 import "./MapaCidades.css";
 
@@ -111,6 +113,30 @@ function FocusOnSelection({ focus }) {
   return null;
 }
 
+/** Bolsistas cadastrados na região selecionada no mapa. */
+function RegionResearchers({ data, tipo }) {
+  return (
+    <div className="territory-researchers" aria-label={`Bolsistas do ${tipo} selecionado`}>
+      <strong>Bolsistas do {tipo}</strong>
+      {data.state === "loading" && <p role="status">Carregando bolsistas…</p>}
+      {data.state === "error" && <p role="alert">Não foi possível carregar os bolsistas: {data.error}</p>}
+      {data.state === "ready" && (data.items.length ? (
+        <>
+          <ul>
+            {data.items.map((person) => (
+              <li key={person.id}>
+                <span>{person.nome || "Nome não informado"}</span>
+                {person.cidade && <small>{person.cidade}</small>}
+              </li>
+            ))}
+          </ul>
+          {data.total > data.items.length && <p>Mostrando {data.items.length} de {formatNumber(data.total)} bolsistas.</p>}
+        </>
+      ) : <p>Nenhum bolsista cadastrado neste {tipo}.</p>)}
+    </div>
+  );
+}
+
 export default function MapaCidades({
   cidades = [],
   bolsasPorCidade = [],
@@ -187,6 +213,39 @@ export default function MapaCidades({
   const selectedCityScholarships = selectedCity
     ? Number(scholarshipsIndex.get(normalize(selectedCity.cidade))?.total) || 0
     : 0;
+
+  // Região selecionada no mapa: usada para listar os bolsistas do território ou município.
+  const region = useMemo(() => {
+    if (selection?.type === "territory") {
+      const territory = territoryById.get(selection.id);
+      return territory ? { territory: territory.name } : null;
+    }
+    if (selection?.type === "city") {
+      const city = cityIndex.get(selection.key);
+      return city ? { city: city.cidade } : null;
+    }
+    return null;
+  }, [selection, territoryById, cityIndex]);
+  const regionKey = region ? `${region.territory || ""}|${region.city || ""}` : "";
+  const [regionResearchers, setRegionResearchers] = useState({ state: "idle", items: [], total: 0, error: "" });
+
+  useEffect(() => {
+    if (!regionKey) {
+      setRegionResearchers({ state: "idle", items: [], total: 0, error: "" });
+      return;
+    }
+    const [territory = "", city = ""] = regionKey.split("|");
+    const controller = new AbortController();
+    setRegionResearchers({ state: "loading", items: [], total: 0, error: "" });
+    getResearchersByRegion({ territory, city }, 1, 20, controller.signal)
+      .then((data) => setRegionResearchers({ state: "ready", items: data.items, total: data.total, error: "" }))
+      .catch((cause) => {
+        if (cause.name !== "AbortError") {
+          setRegionResearchers({ state: "error", items: [], total: 0, error: getErrorMessage(cause) });
+        }
+      });
+    return () => controller.abort();
+  }, [regionKey]);
 
   // Resumo textual: a mesma informação do mapa, legível por qualquer meio.
   const mapSummary = useMemo(() => {
@@ -296,6 +355,7 @@ export default function MapaCidades({
                   </div>
                 ))}
               </div>
+              <RegionResearchers data={regionResearchers} tipo="território" />
               <button type="button" onClick={() => setSelection(null)}>Limpar seleção</button>
             </div>
           ) : selectedCity ? (
@@ -307,6 +367,7 @@ export default function MapaCidades({
                 <div><dt>População estimada</dt><dd>{formatNumber(selectedCity.populacao_estimada)} habitantes</dd></div>
                 <div><dt>Registros de bolsistas no recorte atual</dt><dd>{formatNumber(selectedCityScholarships)}</dd></div>
               </dl>
+              <RegionResearchers data={regionResearchers} tipo="município" />
               <button type="button" onClick={() => setSelection(null)}>Limpar seleção</button>
             </div>
           ) : (

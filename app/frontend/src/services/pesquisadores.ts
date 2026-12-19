@@ -16,3 +16,21 @@ export function getResearchersPage(
 export function getResearcher(id: string, signal?: AbortSignal): Promise<Pesquisador> {
   return requestJson(`${API_BASE}/pesquisadores/${encodeURIComponent(id)}`, signal);
 }
+
+export interface ResearcherRegion {
+  territory?: string;
+  city?: string;
+}
+
+/** Bolsistas cadastrados em um território de identidade ou município. */
+export function getResearchersByRegion(
+  { territory = "", city = "" }: ResearcherRegion,
+  page = 1,
+  size = 20,
+  signal?: AbortSignal,
+): Promise<PaginatedResponse<Pesquisador>> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (territory.trim()) params.append("territorio_identidade", territory.trim());
+  if (city.trim()) params.append("cidade", city.trim());
+  return requestJson(`${API_BASE}/pesquisadores/?${params.toString()}`, signal);
+}
