@@ -104,6 +104,19 @@ function ZoomLevel({ onChange }) {
   return null;
 }
 
+/** Recalcula o tamanho do mapa quando a janela ou o layout mudam de dimensão. */
+function MapResize() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 function FocusOnSelection({ focus }) {
   const map = useMap();
   useEffect(() => {
@@ -334,6 +347,7 @@ export default function MapaCidades({
         >
           <MapAccessible label={detailed ? "Mapa dos municípios da Bahia. Use as setas do teclado para mover a visão." : `Mapa dos ${territories.length} territórios de identidade da Bahia. Use as setas do teclado para mover a visão.`} describedBy="mapa-resumo" />
           <FitBahia geoJson={geoJson} />
+          <MapResize />
           <ZoomLevel onChange={setZoom} />
           <FocusOnSelection focus={focus} />
           {selection?.pin && <Marker position={selection.pin} icon={pinIcon} interactive={false} keyboard={false} />}
