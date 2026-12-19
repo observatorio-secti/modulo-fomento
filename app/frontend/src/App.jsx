@@ -233,7 +233,7 @@ export default function App() {
 
   function resetFilters() {
     setListPage(1);
-    setFilters(defaultScholarshipFilters());
+    setFilters({ ...emptyScholarshipFilters });
   }
 
   const currentApiState = view === "instituicao-perfil" ? institutionProfileState
