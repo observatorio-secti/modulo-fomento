@@ -42,11 +42,13 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/vps_known_hosts"
           trap 'rm -f "$RUNNER_TEMP/vps_key" "$RUNNER_TEMP/vps_known_hosts"' EXIT
 
-          ssh -i "$RUNNER_TEMP/vps_key" -p "$VPS_PORT" \
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$RUNNER_TEMP/vps_known_hosts" \
-            -o ConnectTimeout=15 "$VPS_USER@$VPS_HOST" \
-            "bash -s -- '$DEPLOY_PATH'" <<'REMOTE'
+          deploy() {
+            ssh -i "$RUNNER_TEMP/vps_key" -p "$VPS_PORT" \
+              -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$RUNNER_TEMP/vps_known_hosts" \
+              -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+              "$VPS_USER@$VPS_HOST" \
+              "bash -s -- '$DEPLOY_PATH'" <<'REMOTE'
           set -euo pipefail
           cd "$1"
           test "$(git branch --show-current)" = main
@@ -55,3 +57,20 @@ jobs:
           docker compose run --rm --no-deps api /app/.venv/bin/alembic upgrade head
           docker compose up -d --no-deps api web hop-dispatcher
           REMOTE
+          }
+
+          # A conexão SSH com a VPS falha de forma intermitente (exit 255):
+          # tenta novamente antes de marcar o deploy como falho.
+          for attempt in 1 2 3; do
+            echo "Deploy na VPS: tentativa $attempt de 3"
+            if deploy; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              wait_seconds=$((attempt * 20))
+              echo "Tentativa $attempt falhou; nova tentativa em ${wait_seconds}s." >&2
+              sleep "$wait_seconds"
+            fi
+          done
+          echo "Deploy na VPS falhou após 3 tentativas." >&2
+          exit 1
